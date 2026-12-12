@@ -12,25 +12,27 @@ class WatchedRecordTest {
 
 	@Test
 	void keyKombiniertUserUndItem() {
-		var r = new WatchedRecord("u1", "Anna", "i1", "Film", "Movie", null, NOW);
+		var r = new WatchedRecord("u1", "Anna", "i1", "Film", "Movie", null, null, null, NOW);
 		assertEquals("u1:i1", r.key());
 	}
 
 	@Test
 	void seriennameWirdGespeichert() {
-		var r = new WatchedRecord("u1", "Anna", "e1", "Folge 1", "Episode", "Meine Serie", NOW);
+		var r = new WatchedRecord("u1", "Anna", "e1", "Folge 1", "Episode", "Meine Serie", 2, 5, NOW);
 		assertEquals("Meine Serie", r.seriesName());
+		assertEquals(2, r.seasonNumber());
+		assertEquals(5, r.episodeNumber());
 	}
 
 	@Test
 	void leereUserIdWirftException() {
 		assertThrows(IllegalArgumentException.class,
-				() -> new WatchedRecord(" ", "Anna", "i1", "Film", "Movie", null, NOW));
+				() -> new WatchedRecord(" ", "Anna", "i1", "Film", "Movie", null, null, null, NOW));
 	}
 
 	@Test
 	void leereItemIdWirftException() {
 		assertThrows(IllegalArgumentException.class,
-				() -> new WatchedRecord("u1", "Anna", "", "Film", "Movie", null, NOW));
+				() -> new WatchedRecord("u1", "Anna", "", "Film", "Movie", null, null, null, NOW));
 	}
 }

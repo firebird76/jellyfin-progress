@@ -65,6 +65,10 @@ public final class WatchedWebServer {
 				.collect(Collectors.toMap(p -> p[0], p -> java.net.URLDecoder.decode(p[1], StandardCharsets.UTF_8)));
 	}
 
+	private static String num(Integer n) {
+		return n == null ? "–" : n.toString();
+	}
+
 	private static String renderPage(List<WatchedRecord> all, Map<String, String> params) {
 		String type = params.getOrDefault("type", "");
 		String user = params.getOrDefault("user", "");
@@ -83,10 +87,12 @@ public final class WatchedWebServer {
 			rows.append("<tr><td>").append(esc(r.userName())).append("</td><td>").append(esc(r.itemType()))
 					.append("</td><td>").append(esc(r.itemName())).append("</td><td>")
 					.append(r.seriesName() == null ? "–" : esc(r.seriesName())).append("</td><td>")
+					.append(num(r.seasonNumber())).append("</td><td>")
+					.append(num(r.episodeNumber())).append("</td><td>")
 					.append(r.firstSeenAt()).append("</td></tr>");
 		}
 		if (filtered.isEmpty())
-			rows.append("<tr><td colspan='5'><em>Keine Einträge gefunden.</em></td></tr>");
+			rows.append("<tr><td colspan='7'><em>Keine Einträge gefunden.</em></td></tr>");
 
 		return """
 				<!DOCTYPE html>
@@ -111,7 +117,7 @@ public final class WatchedWebServer {
 					<input name="q" placeholder="Titel / Serie suchen" value="%s">
 					<button type="submit">Filtern</button>
 				</form>
-				<table><thead><tr><th>Benutzer</th><th>Typ</th><th>Titel</th><th>Serie</th><th>Zuerst gesehen</th></tr></thead>
+				<table><thead><tr><th>Benutzer</th><th>Typ</th><th>Titel</th><th>Serie</th><th>Staffel</th><th>Folge</th><th>Zuerst gesehen</th></tr></thead>
 				<tbody>%s</tbody></table>
 				</body></html>
 				""".formatted(all.size(),

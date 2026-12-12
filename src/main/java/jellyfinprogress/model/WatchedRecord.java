@@ -8,6 +8,7 @@ import java.time.Instant;
  */
 public record WatchedRecord(String userId, String userName, String itemId,
 							String itemName, String itemType, String seriesName,
+							Integer seasonNumber, Integer episodeNumber,
 							Instant firstSeenAt) {
 
 	public WatchedRecord {

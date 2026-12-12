@@ -86,10 +86,16 @@ public final class HttpJellyfinClient implements JellyfinClient {
 					continue;
 				results.add(new WatchedRecord(userId, userName, itemId,
 						item.path("Name").asText(""), item.path("Type").asText(""),
-						item.path("SeriesName").asText(null), now));
+						item.path("SeriesName").asText(null),
+						nullableInt(item.path("ParentIndexNumber")),
+						nullableInt(item.path("IndexNumber")), now));
 			}
 		}
 		return List.copyOf(results);
+	}
+
+	private static Integer nullableInt(JsonNode node) {
+		return node.isMissingNode() || node.isNull() || !node.canConvertToInt() ? null : node.asInt();
 	}
 
 	public static double ticksToSeconds(long ticks) {
