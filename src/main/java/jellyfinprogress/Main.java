@@ -7,6 +7,7 @@ import jellyfinprogress.client.HttpJellyfinClient;
 import jellyfinprogress.config.AppConfig;
 import jellyfinprogress.store.SqliteProgressStore;
 import jellyfinprogress.store.SqliteWatchedStore;
+import jellyfinprogress.web.WatchedWebServer;
 
 public final class Main {
 	private Main() {
@@ -20,6 +21,10 @@ public final class Main {
 		var client = new HttpJellyfinClient(c.serverUrl(), c.apiToken());
 		var store = new SqliteProgressStore(java.nio.file.Path.of("data/progress.db"));
 		var watchedStore = new SqliteWatchedStore(java.nio.file.Path.of("data/watched.db"));
+
+		var web = new WatchedWebServer(c.webPort(), watchedStore);
+		web.start();
+		System.out.printf("Weboberfläche für gesehene Inhalte: http://localhost:%d/watched%n", web.port());
 
 		if (c.externalSyncEnabled())
 			System.out.println(
@@ -52,7 +57,10 @@ public final class Main {
 				System.err.println("Watched-Vollabgleich fehlgeschlagen: " + e.getMessage());
 			}
 		};
-		Runtime.getRuntime().addShutdownHook(new Thread(scheduler::shutdown, "shutdown"));
+		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+			web.stop();
+			scheduler.shutdown();
+		}, "shutdown"));
 		scheduler.scheduleWithFixedDelay(poll, 0, c.pollSeconds(), TimeUnit.SECONDS);
 		scheduler.scheduleWithFixedDelay(watchedSync, 0, 24, TimeUnit.HOURS);
 	}
