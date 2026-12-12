@@ -1,6 +1,6 @@
 # Jellyfin Playback Progress Tracker
 
-Kleines Java-17/Maven-Projekt, das Jellyfin-Sitzungen periodisch abfragt und den beobachteten Wiedergabefortschritt lokal in einer JSON-Datei ablegt. Es ist ein Ausgangspunkt für eigene Fortschritts-Reconciliation, kein Jellyfin-Plugin und keine fertige Synchronisierung zu einem Drittanbieter.
+Kleines Java-25/Maven-Projekt, das Jellyfin-Sitzungen periodisch abfragt und den beobachteten Wiedergabefortschritt lokal in einer JSON-Datei ablegt. Es ist ein Ausgangspunkt für eigene Fortschritts-Reconciliation, kein Jellyfin-Plugin und keine fertige Synchronisierung zu einem Drittanbieter.
 
 ## Funktionen
 
@@ -12,7 +12,7 @@ Kleines Java-17/Maven-Projekt, das Jellyfin-Sitzungen periodisch abfragt und den
 
 ## Voraussetzungen
 
-- JDK 17 oder neuer
+- JDK 25
 - Maven 3.8+
 - Netzwerkzugriff vom Laufzeitprozess zum Jellyfin-Server. Maven lädt beim ersten Build erforderliche Abhängigkeiten aus den konfigurierten Maven-Repositories.
 
