@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jellyfinprogress.model.ProgressRecord;
+import jellyfinprogress.model.WatchedRecord;
 
 import java.io.IOException;
 import java.net.URI;
@@ -13,28 +14,36 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Polls Jellyfin's GET /Sessions endpoint. */
+/** Pollt Jellyfins GET /Sessions und GET /Users/{id}/Items?IsPlayed=true. */
 public final class HttpJellyfinClient implements JellyfinClient {
 	private static final long TICKS_PER_SECOND = 10_000_000L;
-	private final String endpoint, token;
+	private final String serverUrl, token;
 	private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 	private final ObjectMapper mapper = new ObjectMapper();
 
 	public HttpJellyfinClient(String serverUrl, String token) {
-		this.endpoint = serverUrl + "/Sessions";
+		this.serverUrl = serverUrl;
 		this.token = token;
+	}
+
+	private HttpRequest.Builder authorizedGet(String url) {
+		HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30)).GET()
+				.header("Accept", "application/json");
+		if (!token.isBlank())
+			b.header("Authorization", "MediaBrowser Token=\"" + token + "\"");
+		return b;
+	}
+
+	private JsonNode getJson(String url) throws IOException, InterruptedException {
+		HttpResponse<String> response = http.send(authorizedGet(url).build(), HttpResponse.BodyHandlers.ofString());
+		if (response.statusCode() < 200 || response.statusCode() >= 300)
+			throw new IOException("Jellyfin antwortete mit HTTP " + response.statusCode() + " für " + url);
+		return mapper.readTree(response.body());
 	}
 
 	@Override
 	public List<ProgressRecord> activeProgress() throws IOException, InterruptedException {
-		HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(endpoint)).timeout(Duration.ofSeconds(20)).GET()
-				.header("Accept", "application/json");
-		if (!token.isBlank())
-			b.header("Authorization", "MediaBrowser Token=\"" + token + "\"");
-		HttpResponse<String> response = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
-		if (response.statusCode() < 200 || response.statusCode() >= 300)
-			throw new IOException("Jellyfin /Sessions antwortete mit HTTP " + response.statusCode());
-		JsonNode root = mapper.readTree(response.body());
+		JsonNode root = getJson(serverUrl + "/Sessions");
 		List<ProgressRecord> results = new ArrayList<>();
 		Instant now = Instant.now();
 		if (root == null || !root.isArray())
@@ -50,6 +59,34 @@ public final class HttpJellyfinClient implements JellyfinClient {
 			boolean paused = session.path("PlayState").path("IsPaused").asBoolean(false);
 			results.add(new ProgressRecord(user.asText(), session.path("UserName").asText(null), itemId.asText(),
 					item.path("Name").asText(""), position, paused, now));
+		}
+		return List.copyOf(results);
+	}
+
+	@Override
+	public List<WatchedRecord> playedItems() throws IOException, InterruptedException {
+		List<WatchedRecord> results = new ArrayList<>();
+		Instant now = Instant.now();
+		JsonNode users = getJson(serverUrl + "/Users");
+		if (users == null || !users.isArray())
+			return results;
+		for (JsonNode user : users) {
+			String userId = user.path("Id").asText(null);
+			if (userId == null || userId.isBlank())
+				continue;
+			String userName = user.path("Name").asText(null);
+			String url = serverUrl + "/Users/" + userId
+					+ "/Items?IsPlayed=true&Recursive=true&Fields=MediaType";
+			JsonNode items = getJson(url).path("Items");
+			if (!items.isArray())
+				continue;
+			for (JsonNode item : items) {
+				String itemId = item.path("Id").asText(null);
+				if (itemId == null || itemId.isBlank())
+					continue;
+				results.add(new WatchedRecord(userId, userName, itemId, item.path("Name").asText(""),
+						item.path("Type").asText(""), now));
+			}
 		}
 		return List.copyOf(results);
 	}

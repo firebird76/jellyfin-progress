@@ -1,12 +1,13 @@
 package jellyfinprogress;
 
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.concurrent.*;
 
 import jellyfinprogress.client.HttpJellyfinClient;
 import jellyfinprogress.config.AppConfig;
-import jellyfinprogress.store.JsonFileProgressStore;
 import jellyfinprogress.store.SqliteProgressStore;
+import jellyfinprogress.store.SqliteWatchedStore;
 
 public final class Main {
 	private Main() {
@@ -18,8 +19,8 @@ public final class Main {
 		if (c.apiToken().isBlank())
 			System.err.println("WARNUNG: JELLYFIN_API_TOKEN ist nicht konfiguriert. Endpunktzugriff kann scheitern.");
 		var client = new HttpJellyfinClient(c.serverUrl(), c.apiToken());
-	//	var store = new JsonFileProgressStore(c.dataFile());
-		var store=new SqliteProgressStore(java.nio.file.Path.of("data/progress.db"));
+		var store = new SqliteProgressStore(java.nio.file.Path.of("data/progress.db"));
+		var watchedStore = new SqliteWatchedStore(java.nio.file.Path.of("data/watched.db"));
 
 		if (c.externalSyncEnabled())
 			System.out.println(
@@ -35,12 +36,25 @@ public final class Main {
 				for (var progress : sessions)
 					store.upsert(progress);
 				System.out.printf("%s: %d aktive Wiedergaben erfasst; %d gespeicherte Datensätze%n",
-						java.time.Instant.now(), sessions.size(), store.all().size());
+						Instant.now(), sessions.size(), store.all().size());
 			} catch (Exception e) {
 				System.err.println("Polling/Speicherung fehlgeschlagen: " + e.getMessage());
 			}
 		};
+		// Vollabgleich der gesehenen Inhalte: nur einmal täglich
+		Runnable watchedSync = () -> {
+			try {
+				var played = client.playedItems();
+				for (var w : played)
+					watchedStore.markWatched(w);
+				System.out.printf("%s: Vollabgleich gesehen: %d Einträge abgefragt; %d gesamt gespeichert%n",
+						Instant.now(), played.size(), watchedStore.all().size());
+			} catch (Exception e) {
+				System.err.println("Watched-Sync fehlgeschlagen: " + e.getMessage());
+			}
+		};
 		Runtime.getRuntime().addShutdownHook(new Thread(scheduler::shutdown, "shutdown"));
 		scheduler.scheduleWithFixedDelay(poll, 0, c.pollSeconds(), TimeUnit.SECONDS);
+		scheduler.scheduleWithFixedDelay(watchedSync, 0, 24L, TimeUnit.HOURS);
 	}
 }
