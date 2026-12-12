@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.List;
 
 import jellyfinprogress.model.ProgressRecord;
+import jellyfinprogress.store.SqliteProgressStore;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

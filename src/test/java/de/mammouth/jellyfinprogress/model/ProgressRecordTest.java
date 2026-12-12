@@ -6,6 +6,8 @@ import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
 
+import jellyfinprogress.model.ProgressRecord;
+
 class ProgressRecordTest {
 
     private static final Instant NOW = Instant.parse("2026-12-12T15:00:00Z");
