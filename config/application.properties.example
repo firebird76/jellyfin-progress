@@ -1,0 +1,8 @@
+# Kopieren nach config/application.properties und passende Werte eintragen.
+# API-Token besser NICHT in diese Datei schreiben; bevorzugt Umgebungsvariable JELLYFIN_API_TOKEN.
+jellyfin.serverUrl=http://localhost:8096
+# jellyfin.apiToken=
+poll.seconds=30
+storage.file=data/progress.json
+# Platzhalter: bei true wird darauf hingewiesen, dass ein externer Adapter noch fehlt.
+external.enabled=false
