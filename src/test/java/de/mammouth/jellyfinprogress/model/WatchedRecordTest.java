@@ -19,19 +19,16 @@ class WatchedRecordTest {
 
 	@Test
 	void rejectsBlankUserId() {
-		assertThrows(IllegalArgumentException.class,
-				() -> new WatchedRecord(" ", "n", "i1", "Film", "Movie", NOW));
+		assertThrows(IllegalArgumentException.class, () -> new WatchedRecord(" ", "n", "i1", "Film", "Movie", NOW));
 	}
 
 	@Test
 	void rejectsNullItemId() {
-		assertThrows(IllegalArgumentException.class,
-				() -> new WatchedRecord("u1", "n", null, "Film", "Movie", NOW));
+		assertThrows(IllegalArgumentException.class, () -> new WatchedRecord("u1", "n", null, "Film", "Movie", NOW));
 	}
 
 	@Test
 	void rejectsNullFirstSeenAt() {
-		assertThrows(IllegalArgumentException.class,
-				() -> new WatchedRecord("u1", "n", "i1", "Film", "Movie", null));
+		assertThrows(IllegalArgumentException.class, () -> new WatchedRecord("u1", "n", "i1", "Film", "Movie", null));
 	}
 }
