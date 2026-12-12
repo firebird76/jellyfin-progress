@@ -14,21 +14,30 @@ class WatchedRecordTest {
 
 	@Test
 	void keyCombinesUserAndItem() {
-		assertEquals("u1:i1", new WatchedRecord("u1", "n", "i1", "Film", "Movie", NOW).key());
+		assertEquals("u1:i1", new WatchedRecord("u1", "n", "i1", "Film", "Movie", null, NOW).key());
+	}
+
+	@Test
+	void seriesNameIsStoredForEpisodes() {
+		var r = new WatchedRecord("u1", "n", "e1", "Folge 1", "Episode", "Meine Serie", NOW);
+		assertEquals("Meine Serie", r.seriesName());
 	}
 
 	@Test
 	void rejectsBlankUserId() {
-		assertThrows(IllegalArgumentException.class, () -> new WatchedRecord(" ", "n", "i1", "Film", "Movie", NOW));
+		assertThrows(IllegalArgumentException.class,
+				() -> new WatchedRecord(" ", "n", "i1", "Film", "Movie", null, NOW));
 	}
 
 	@Test
 	void rejectsNullItemId() {
-		assertThrows(IllegalArgumentException.class, () -> new WatchedRecord("u1", "n", null, "Film", "Movie", NOW));
+		assertThrows(IllegalArgumentException.class,
+				() -> new WatchedRecord("u1", "n", null, "Film", "Movie", null, NOW));
 	}
 
 	@Test
 	void rejectsNullFirstSeenAt() {
-		assertThrows(IllegalArgumentException.class, () -> new WatchedRecord("u1", "n", "i1", "Film", "Movie", null));
+		assertThrows(IllegalArgumentException.class,
+				() -> new WatchedRecord("u1", "n", "i1", "Film", "Movie", null, null));
 	}
 }

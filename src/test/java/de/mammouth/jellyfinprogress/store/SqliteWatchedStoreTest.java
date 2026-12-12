@@ -27,7 +27,7 @@ class SqliteWatchedStoreTest {
 	}
 
 	private WatchedRecord watched(String userId, String itemId, Instant seenAt) {
-		return new WatchedRecord(userId, "User-" + userId, itemId, "Item-" + itemId, "Movie", seenAt);
+		return new WatchedRecord(userId, "User-" + userId, itemId, "Item-" + itemId, "Movie", null, seenAt);
 	}
 
 	@Test
@@ -38,6 +38,17 @@ class SqliteWatchedStoreTest {
 		assertEquals(1, all.size());
 		assertEquals("u1:i1", all.get(0).key());
 		assertEquals("Movie", all.get(0).itemType());
+	}
+
+	@Test
+	void seriesNameIsPersistedForEpisodes() throws Exception {
+		store.markWatched(new WatchedRecord("u1", "User-u1", "e1", "Folge 1", "Episode", "Meine Serie",
+				Instant.parse("2026-12-01T10:00:00Z")));
+
+		List<WatchedRecord> all = store.all();
+		assertEquals(1, all.size());
+		assertEquals("Episode", all.get(0).itemType());
+		assertEquals("Meine Serie", all.get(0).seriesName());
 	}
 
 	@Test
