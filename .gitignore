@@ -88,3 +88,10 @@ nb-configuration.xml
 ## Miscellaneous
 ##############################
 *.log
+
+##############################
+## Lokale Konfiguration und Secrets
+##############################
+.env
+config/application.properties
+data/
