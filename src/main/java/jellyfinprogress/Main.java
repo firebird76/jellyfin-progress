@@ -5,8 +5,8 @@ import java.util.concurrent.*;
 
 import jellyfinprogress.client.HttpJellyfinClient;
 import jellyfinprogress.config.AppConfig;
-import jellyfinprogress.store.JsonFileProgressStore;
-import jellyfinprogress.store.SqliteProgressStore;
+import jellyfinprogress.store.SqliteWatchedStore;
+import jellyfinprogress.web.WatchedWebServer;
 
 public final class Main {
 	private Main() {
@@ -18,8 +18,11 @@ public final class Main {
 		if (c.apiToken().isBlank())
 			System.err.println("WARNUNG: JELLYFIN_API_TOKEN ist nicht konfiguriert. Endpunktzugriff kann scheitern.");
 		var client = new HttpJellyfinClient(c.serverUrl(), c.apiToken());
-	//	var store = new JsonFileProgressStore(c.dataFile());
-		var store=new SqliteProgressStore(java.nio.file.Path.of("data/progress.db"));
+		var watchedStore = new SqliteWatchedStore(java.nio.file.Path.of("data/watched.db"));
+
+		var web = new WatchedWebServer(c.webPort(), watchedStore);
+		web.start();
+		System.out.printf("Weboberfläche für gesehene Inhalte: http://localhost:%d/watched%n", web.port());
 
 		if (c.externalSyncEnabled())
 			System.out.println(
@@ -29,18 +32,23 @@ public final class Main {
 			t.setDaemon(false);
 			return t;
 		});
-		Runnable poll = () -> {
+	
+		// Vollabgleich aller gesehenen Filme/Episoden – einmal täglich
+		Runnable watchedSync = () -> {
 			try {
-				var sessions = client.activeProgress();
-				for (var progress : sessions)
-					store.upsert(progress);
-				System.out.printf("%s: %d aktive Wiedergaben erfasst; %d gespeicherte Datensätze%n",
-						java.time.Instant.now(), sessions.size(), store.all().size());
+				var played = client.playedItems();
+				for (var w : played)
+					watchedStore.markWatched(w);
+				System.out.printf("%s: Vollabgleich gesehen: %d Inhalte abgeglichen; %d dauerhaft gespeichert%n",
+						java.time.Instant.now(), played.size(), watchedStore.all().size());
 			} catch (Exception e) {
-				System.err.println("Polling/Speicherung fehlgeschlagen: " + e.getMessage());
+				System.err.println("Watched-Vollabgleich fehlgeschlagen: " + e.getMessage());
 			}
 		};
-		Runtime.getRuntime().addShutdownHook(new Thread(scheduler::shutdown, "shutdown"));
-		scheduler.scheduleWithFixedDelay(poll, 0, c.pollSeconds(), TimeUnit.SECONDS);
+		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+			web.stop();
+			scheduler.shutdown();
+		}, "shutdown"));
+		scheduler.scheduleWithFixedDelay(watchedSync, 0, 24, TimeUnit.HOURS);
 	}
 }

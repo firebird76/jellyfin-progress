@@ -11,7 +11,7 @@ import java.util.Properties;
  * variables.
  */
 public record AppConfig(String serverUrl, String apiToken, long pollSeconds, Path dataFile,
-		boolean externalSyncEnabled) {
+		boolean externalSyncEnabled, int webPort) {
 	public static AppConfig load(Path file) throws IOException {
 		Properties p = new Properties();
 		if (Files.exists(file))
@@ -35,7 +35,15 @@ public record AppConfig(String serverUrl, String apiToken, long pollSeconds, Pat
 			throw new IllegalArgumentException("poll.seconds muss mindestens 5 betragen");
 		Path data = Path.of(value("PROGRESS_DATA_FILE", p, "storage.file", "data/progress.json"));
 		boolean sync = Boolean.parseBoolean(value("EXTERNAL_SYNC_ENABLED", p, "external.enabled", "false"));
-		return new AppConfig(url, token, poll, data, sync);
+		int webPort;
+		try {
+			webPort = Integer.parseInt(value("WEB_PORT", p, "web.port", "8080").trim());
+		} catch (NumberFormatException e) {
+			throw new IllegalArgumentException("web.port muss eine ganze Zahl sein", e);
+		}
+		if (webPort < 1 || webPort > 65535)
+			throw new IllegalArgumentException("web.port muss zwischen 1 und 65535 liegen");
+		return new AppConfig(url, token, poll, data, sync, webPort);
 	}
 
 	private static String value(String env, Properties p, String key, String fallback) {
