@@ -1,7 +1,6 @@
 package jellyfinprogress;
 
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.concurrent.*;
 
 import jellyfinprogress.client.HttpJellyfinClient;
@@ -36,25 +35,25 @@ public final class Main {
 				for (var progress : sessions)
 					store.upsert(progress);
 				System.out.printf("%s: %d aktive Wiedergaben erfasst; %d gespeicherte Datensätze%n",
-						Instant.now(), sessions.size(), store.all().size());
+						java.time.Instant.now(), sessions.size(), store.all().size());
 			} catch (Exception e) {
 				System.err.println("Polling/Speicherung fehlgeschlagen: " + e.getMessage());
 			}
 		};
-		// Vollabgleich der gesehenen Inhalte: nur einmal täglich
+		// Vollabgleich aller gesehenen Filme/Episoden – einmal täglich
 		Runnable watchedSync = () -> {
 			try {
 				var played = client.playedItems();
 				for (var w : played)
 					watchedStore.markWatched(w);
-				System.out.printf("%s: Vollabgleich gesehen: %d Einträge abgefragt; %d gesamt gespeichert%n",
-						Instant.now(), played.size(), watchedStore.all().size());
+				System.out.printf("%s: Vollabgleich gesehen: %d Inhalte abgeglichen; %d dauerhaft gespeichert%n",
+						java.time.Instant.now(), played.size(), watchedStore.all().size());
 			} catch (Exception e) {
-				System.err.println("Watched-Sync fehlgeschlagen: " + e.getMessage());
+				System.err.println("Watched-Vollabgleich fehlgeschlagen: " + e.getMessage());
 			}
 		};
 		Runtime.getRuntime().addShutdownHook(new Thread(scheduler::shutdown, "shutdown"));
 		scheduler.scheduleWithFixedDelay(poll, 0, c.pollSeconds(), TimeUnit.SECONDS);
-		scheduler.scheduleWithFixedDelay(watchedSync, 0, 24L, TimeUnit.HOURS);
+		scheduler.scheduleWithFixedDelay(watchedSync, 0, 24, TimeUnit.HOURS);
 	}
 }

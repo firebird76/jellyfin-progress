@@ -14,15 +14,15 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Pollt Jellyfins GET /Sessions und GET /Users/{id}/Items?IsPlayed=true. */
+/** Pollt Jellyfin's GET /Sessions endpoint. */
 public final class HttpJellyfinClient implements JellyfinClient {
 	private static final long TICKS_PER_SECOND = 10_000_000L;
-	private final String serverUrl, token;
+	private final String baseUrl, token;
 	private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 	private final ObjectMapper mapper = new ObjectMapper();
 
 	public HttpJellyfinClient(String serverUrl, String token) {
-		this.serverUrl = serverUrl;
+		this.baseUrl = serverUrl;
 		this.token = token;
 	}
 
@@ -37,13 +37,13 @@ public final class HttpJellyfinClient implements JellyfinClient {
 	private JsonNode getJson(String url) throws IOException, InterruptedException {
 		HttpResponse<String> response = http.send(authorizedGet(url).build(), HttpResponse.BodyHandlers.ofString());
 		if (response.statusCode() < 200 || response.statusCode() >= 300)
-			throw new IOException("Jellyfin antwortete mit HTTP " + response.statusCode() + " für " + url);
+			throw new IOException("Jellyfin " + url + " antwortete mit HTTP " + response.statusCode());
 		return mapper.readTree(response.body());
 	}
 
 	@Override
 	public List<ProgressRecord> activeProgress() throws IOException, InterruptedException {
-		JsonNode root = getJson(serverUrl + "/Sessions");
+		JsonNode root = getJson(baseUrl + "/Sessions");
 		List<ProgressRecord> results = new ArrayList<>();
 		Instant now = Instant.now();
 		if (root == null || !root.isArray())
@@ -67,25 +67,26 @@ public final class HttpJellyfinClient implements JellyfinClient {
 	public List<WatchedRecord> playedItems() throws IOException, InterruptedException {
 		List<WatchedRecord> results = new ArrayList<>();
 		Instant now = Instant.now();
-		JsonNode users = getJson(serverUrl + "/Users");
+		JsonNode users = getJson(baseUrl + "/Users");
 		if (users == null || !users.isArray())
 			return results;
 		for (JsonNode user : users) {
 			String userId = user.path("Id").asText(null);
+			String userName = user.path("Name").asText(null);
 			if (userId == null || userId.isBlank())
 				continue;
-			String userName = user.path("Name").asText(null);
-			String url = serverUrl + "/Users/" + userId
-					+ "/Items?IsPlayed=true&Recursive=true&Fields=MediaType";
-			JsonNode items = getJson(url).path("Items");
-			if (!items.isArray())
+			JsonNode items = getJson(baseUrl + "/Users/" + userId
+					+ "/Items?IsPlayed=true&Recursive=true&Fields=ItemCounts,MediaType");
+			JsonNode itemArray = items.path("Items");
+			if (!itemArray.isArray())
 				continue;
-			for (JsonNode item : items) {
+			for (JsonNode item : itemArray) {
 				String itemId = item.path("Id").asText(null);
 				if (itemId == null || itemId.isBlank())
 					continue;
-				results.add(new WatchedRecord(userId, userName, itemId, item.path("Name").asText(""),
-						item.path("Type").asText(""), now));
+				results.add(new WatchedRecord(userId, userName, itemId,
+						item.path("Name").asText(""), item.path("Type").asText(""),
+						item.path("SeriesName").asText(null), now));
 			}
 		}
 		return List.copyOf(results);
