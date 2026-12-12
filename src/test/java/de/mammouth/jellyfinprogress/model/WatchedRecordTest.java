@@ -19,10 +19,15 @@ class WatchedRecordTest {
 
 	@Test
 	void seriesNameIsStoredForEpisodes() {
-		var r = new WatchedRecord("u1", "n", "e1", "Folge 1", "Episode", "Meine Serie", 3, 7, NOW);
+		var r = new WatchedRecord("u1", "n", "e1", "Folge 1", "Episode", "Meine Serie", 1, 1, NOW);
 		assertEquals("Meine Serie", r.seriesName());
-		assertEquals(3, r.seasonNumber());
-		assertEquals(7, r.episodeNumber());
+	}
+
+	@Test
+	void seasonAndEpisodeNumbersAreStored() {
+		var r = new WatchedRecord("u1", "n", "e1", "Folge 5", "Episode", "Meine Serie", 2, 5, NOW);
+		assertEquals(2, r.seasonNumber());
+		assertEquals(5, r.episodeNumber());
 	}
 
 	@Test

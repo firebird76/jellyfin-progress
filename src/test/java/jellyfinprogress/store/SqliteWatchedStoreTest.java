@@ -32,13 +32,30 @@ class SqliteWatchedStoreTest {
 	@Test
 	void seriennameWirdBeiEpisodenGespeichert() throws Exception {
 		var store = new SqliteWatchedStore(dir.resolve("watched.db"));
-		store.markWatched(new WatchedRecord("u1", "Anna", "e1", "Folge 1", "Episode", "Meine Serie", 1, 3, T1));
+		store.markWatched(new WatchedRecord("u1", "Anna", "e1", "Folge 1", "Episode", "Meine Serie", 1, 1, T1));
 		var all = store.all();
 		assertEquals(1, all.size());
 		assertEquals("Episode", all.get(0).itemType());
 		assertEquals("Meine Serie", all.get(0).seriesName());
-		assertEquals(1, all.get(0).seasonNumber());
-		assertEquals(3, all.get(0).episodeNumber());
+	}
+
+	@Test
+	void staffelUndFolgeWerdenGespeichert() throws Exception {
+		var store = new SqliteWatchedStore(dir.resolve("watched.db"));
+		store.markWatched(new WatchedRecord("u1", "Anna", "e1", "Folge 5", "Episode", "Meine Serie", 2, 5, T1));
+		var all = store.all();
+		assertEquals(1, all.size());
+		assertEquals(2, all.get(0).seasonNumber());
+		assertEquals(5, all.get(0).episodeNumber());
+	}
+
+	@Test
+	void staffelUndFolgeBeiFilmenNull() throws Exception {
+		var store = new SqliteWatchedStore(dir.resolve("watched.db"));
+		store.markWatched(new WatchedRecord("u1", "Anna", "m1", "Film A", "Movie", null, null, null, T1));
+		var all = store.all();
+		assertNull(all.get(0).seasonNumber());
+		assertNull(all.get(0).episodeNumber());
 	}
 
 	@Test
@@ -67,5 +84,25 @@ class SqliteWatchedStoreTest {
 		store.markWatched(new WatchedRecord("u1", "Anna", "m1", "Film A", "Movie", null, null, null, T1));
 		store.markWatched(new WatchedRecord("u2", "Ben", "m1", "Film A", "Movie", null, null, null, T1));
 		assertEquals(2, store.all().size());
+	}
+
+	@Test
+	void migrationBestehenderDatenbankFuegtSpaltenHinzu() throws Exception {
+		var db = dir.resolve("old.db");
+		// Alte Datenbank ohne season_number/episode_number simulieren
+		try (var c = java.sql.DriverManager.getConnection("jdbc:sqlite:" + db.toAbsolutePath());
+				var s = c.createStatement()) {
+			s.executeUpdate("""
+					CREATE TABLE watched (
+						user_id TEXT NOT NULL, item_id TEXT NOT NULL, user_name TEXT,
+						item_name TEXT, item_type TEXT, series_name TEXT, first_seen_at TEXT NOT NULL,
+						PRIMARY KEY (user_id, item_id))""");
+			s.executeUpdate("INSERT INTO watched VALUES ('u1','m1','Anna','Film A','Movie',NULL,'2026-12-01T10:00:00Z')");
+		}
+		var store = new SqliteWatchedStore(db);
+		var all = store.all();
+		assertEquals(1, all.size());
+		assertNull(all.get(0).seasonNumber());
+		assertNull(all.get(0).episodeNumber());
 	}
 }
