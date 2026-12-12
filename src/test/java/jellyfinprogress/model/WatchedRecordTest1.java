@@ -1,4 +1,4 @@
-package de.mammouth.jellyfinprogress.model;
+package jellyfinprogress.model;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -6,9 +6,7 @@ import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
 
-import jellyfinprogress.model.WatchedRecord;
-
-class WatchedRecordTest {
+class WatchedRecordTest1 {
 
 	private static final Instant NOW = Instant.parse("2026-12-12T15:00:00Z");
 

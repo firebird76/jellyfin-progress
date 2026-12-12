@@ -3,7 +3,6 @@ package jellyfinprogress.client;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import jellyfinprogress.model.ProgressRecord;
 import jellyfinprogress.model.WatchedRecord;
 
 import java.io.IOException;
@@ -41,27 +40,7 @@ public final class HttpJellyfinClient implements JellyfinClient {
 		return mapper.readTree(response.body());
 	}
 
-	@Override
-	public List<ProgressRecord> activeProgress() throws IOException, InterruptedException {
-		JsonNode root = getJson(baseUrl + "/Sessions");
-		List<ProgressRecord> results = new ArrayList<>();
-		Instant now = Instant.now();
-		if (root == null || !root.isArray())
-			return results;
-		for (JsonNode session : root) {
-			JsonNode item = session.path("NowPlayingItem");
-			JsonNode user = session.path("UserId");
-			JsonNode itemId = item.path("Id");
-			if (item.isMissingNode() || item.isNull() || user.isMissingNode() || itemId.isMissingNode())
-				continue;
-			JsonNode ticks = session.path("PlayState").path("PositionTicks");
-			long position = ticks.canConvertToLong() ? Math.max(0, ticks.asLong()) : 0;
-			boolean paused = session.path("PlayState").path("IsPaused").asBoolean(false);
-			results.add(new ProgressRecord(user.asText(), session.path("UserName").asText(null), itemId.asText(),
-					item.path("Name").asText(""), position, paused, now));
-		}
-		return List.copyOf(results);
-	}
+	
 
 	@Override
 	public List<WatchedRecord> playedItems() throws IOException, InterruptedException {

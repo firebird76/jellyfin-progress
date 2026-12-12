@@ -1,4 +1,4 @@
-package de.mammouth.jellyfinprogress.store;
+package jellyfinprogress.store;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -14,7 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 import jellyfinprogress.model.WatchedRecord;
 import jellyfinprogress.store.SqliteWatchedStore;
 
-class SqliteWatchedStoreTest {
+class SqliteWatchedStoreTest1 {
 
 	@TempDir
 	Path tempDir;

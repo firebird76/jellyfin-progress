@@ -5,7 +5,6 @@ import java.util.concurrent.*;
 
 import jellyfinprogress.client.HttpJellyfinClient;
 import jellyfinprogress.config.AppConfig;
-import jellyfinprogress.store.SqliteProgressStore;
 import jellyfinprogress.store.SqliteWatchedStore;
 import jellyfinprogress.web.WatchedWebServer;
 
@@ -19,7 +18,6 @@ public final class Main {
 		if (c.apiToken().isBlank())
 			System.err.println("WARNUNG: JELLYFIN_API_TOKEN ist nicht konfiguriert. Endpunktzugriff kann scheitern.");
 		var client = new HttpJellyfinClient(c.serverUrl(), c.apiToken());
-		var store = new SqliteProgressStore(java.nio.file.Path.of("data/progress.db"));
 		var watchedStore = new SqliteWatchedStore(java.nio.file.Path.of("data/watched.db"));
 
 		var web = new WatchedWebServer(c.webPort(), watchedStore);
@@ -34,17 +32,7 @@ public final class Main {
 			t.setDaemon(false);
 			return t;
 		});
-		Runnable poll = () -> {
-			try {
-				var sessions = client.activeProgress();
-				for (var progress : sessions)
-					store.upsert(progress);
-				System.out.printf("%s: %d aktive Wiedergaben erfasst; %d gespeicherte Datensätze%n",
-						java.time.Instant.now(), sessions.size(), store.all().size());
-			} catch (Exception e) {
-				System.err.println("Polling/Speicherung fehlgeschlagen: " + e.getMessage());
-			}
-		};
+	
 		// Vollabgleich aller gesehenen Filme/Episoden – einmal täglich
 		Runnable watchedSync = () -> {
 			try {
@@ -61,7 +49,6 @@ public final class Main {
 			web.stop();
 			scheduler.shutdown();
 		}, "shutdown"));
-		scheduler.scheduleWithFixedDelay(poll, 0, c.pollSeconds(), TimeUnit.SECONDS);
 		scheduler.scheduleWithFixedDelay(watchedSync, 0, 24, TimeUnit.HOURS);
 	}
 }
