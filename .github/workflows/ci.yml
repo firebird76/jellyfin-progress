@@ -1,0 +1,88 @@
+# Continuous-Integration-Workflow für jellyfin-progress
+# Baut das Projekt mit Java 25, führt die Tests aus und prüft den Docker-Build.
+name: CI
+
+# Wann läuft der Workflow?
+on:
+  push:
+    branches: [ main ]          # bei jedem Push auf main
+  pull_request:
+    branches: [ main ]          # bei jedem Pull Request gegen main
+  workflow_dispatch:            # zusätzlich manuell startbar
+
+# Minimale Rechte: der Workflow darf den Code nur lesen
+permissions:
+  contents: read
+
+# Laufende Builds desselben Branches abbrechen, wenn ein neuer Push kommt
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Job 1: Maven-Build und Tests
+  build:
+    name: Maven Build & Tests (JDK 25)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      # Quellcode aus dem Repository holen
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # JDK 25 (Temurin) installieren und Maven-Abhängigkeiten cachen
+      - name: Java 25 einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # Kompilieren, Tests ausführen und JAR bauen
+      # -B = Batch-Modus (saubere Logs), --no-transfer-progress = weniger Download-Ausgaben
+      - name: Build und Tests
+        run: mvn -B --no-transfer-progress verify
+
+      # Testberichte hochladen, auch wenn Tests fehlschlagen (hilft bei der Fehlersuche)
+      - name: Testberichte hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/
+          if-no-files-found: ignore
+
+      # Gebautes JAR als Artefakt bereitstellen
+      - name: JAR hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: jellyfin-progress-jar
+          path: target/*.jar
+          if-no-files-found: warn
+
+  # Job 2: Prüft, ob sich das Docker-Image bauen lässt
+  docker:
+    name: Docker Build
+    runs-on: ubuntu-latest
+    needs: build                # läuft erst, wenn der Maven-Job erfolgreich war
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Buildx für den Docker-Build einrichten
+      - name: Docker Buildx einrichten
+        uses: docker/setup-buildx-action@v3
+
+      # Image nur bauen, nicht veröffentlichen (push: false)
+      # Das prüft auch, ob die Tags maven:3.9-eclipse-temurin-25 und eclipse-temurin:25-jre existieren
+      - name: Docker-Image bauen
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: jellyfin-progress:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

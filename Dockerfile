@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- Build-Stage ----
-FROM maven:3.9-eclipse-temurin-17 AS build
+FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /build
 COPY pom.xml .
 RUN mvn -q -B dependency:go-offline
@@ -10,7 +10,7 @@ RUN mvn -q -B package -DskipTests \
  && mvn -q -B dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/lib
 
 # ---- Runtime-Stage ----
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 
 # Nicht als root laufen; /app/data ist das Volume fuer data/watched.db
