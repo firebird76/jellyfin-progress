@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import jellyfinprogress.model.WatchedRecord;
-import jellyfinprogress.store.SqliteWatchedStore;
 
 class SqliteWatchedStoreTest1 {
 
