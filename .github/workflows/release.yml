@@ -1,0 +1,45 @@
+# Release-Workflow für jellyfin-progress
+# Wird ausgelöst, wenn ein Git-Tag nach dem Muster v* (z. B. v0.1.0) gepusht wird.
+# Baut das Projekt, erstellt ein GitHub-Release und hängt das JAR an.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'                    # z. B. v0.1.0, v1.2.3
+
+# Zum Anlegen eines Releases wird Schreibzugriff auf die Inhalte benötigt
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: GitHub-Release erstellen
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      # Quellcode holen
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # JDK 25 einrichten, Maven-Cache aktivieren
+      - name: Java 25 einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # Tests ausführen und JAR bauen
+      - name: Build und Tests
+        run: mvn -B --no-transfer-progress verify
+
+      # Release anlegen, Release-Notes automatisch aus Commits/PRs generieren
+      # und alle gebauten JAR-Dateien anhängen
+      - name: GitHub-Release veröffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: target/*.jar
+          fail_on_unmatched_files: true
