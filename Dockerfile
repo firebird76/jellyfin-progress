@@ -6,8 +6,9 @@ WORKDIR /build
 COPY pom.xml .
 RUN mvn -q -B dependency:go-offline
 COPY src ./src
-RUN mvn -q -B package -DskipTests \
- && mvn -q -B dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/lib
+# Das maven-dependency-plugin in der pom.xml kopiert die Laufzeit-Abhaengigkeiten
+# waehrend "package" nach target/lib; ein extra Aufruf ist nicht noetig.
+RUN mvn -q -B package -DskipTests
 
 # ---- Runtime-Stage ----
 FROM eclipse-temurin:25-jre
@@ -26,7 +27,6 @@ USER tracker
 VOLUME /app/data
 EXPOSE 8080
 
-# Hinweis: Die mainClass im pom.xml (de.mammouth.jellyfinprogress.Main) passt nicht
-# zum tatsaechlichen Paket (jellyfinprogress.Main). Deshalb Start per Classpath.
+# Start per Classpath: JAR plus alle Abhaengigkeiten aus /app/lib.
 # Ohne config/application.properties werden Defaults bzw. Umgebungsvariablen genutzt.
 ENTRYPOINT ["java", "-cp", "/app/app.jar:/app/lib/*", "jellyfinprogress.Main"]
