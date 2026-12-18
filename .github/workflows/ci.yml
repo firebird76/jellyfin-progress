@@ -53,12 +53,15 @@ jobs:
           path: target/surefire-reports/
           if-no-files-found: ignore
 
-      # Gebautes JAR als Artefakt bereitstellen
+      # Gebautes JAR samt lib/ als Artefakt bereitstellen.
+      # Das JAR ist nur zusammen mit dem Ordner lib/ lauffähig (Classpath im Manifest).
       - name: JAR hochladen
         uses: actions/upload-artifact@v4
         with:
           name: jellyfin-progress-jar
-          path: target/*.jar
+          path: |
+            target/*.jar
+            target/lib/
           if-no-files-found: warn
 
   # Job 2: Prüft, ob sich das Docker-Image bauen lässt
