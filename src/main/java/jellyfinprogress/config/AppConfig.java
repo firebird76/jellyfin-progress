@@ -2,16 +2,35 @@ package jellyfinprogress.config;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
 
 /**
- * Configuration file values can be overridden by JELLYFIN_* environment
- * variables.
+ * Konfiguration der Anwendung.
+ * <p>
+ * Werte aus der Properties-Datei können durch Umgebungsvariablen überschrieben
+ * werden (z. B. {@code JELLYFIN_API_TOKEN}). Fehlt eine Einstellung, wird ein
+ * sinnvoller Standardwert verwendet.
+ *
+ * @param serverUrl           Basis-URL des Jellyfin-Servers ohne abschließenden Slash
+ * @param apiToken            Jellyfin-API-Token (kann leer sein)
+ * @param externalSyncEnabled Platzhalter-Schalter für eine (noch nicht vorhandene) externe Synchronisierung
+ * @param webPort             Port der Weboberfläche (1 bis 65535)
  */
-public record AppConfig(String serverUrl, String apiToken, long pollSeconds, Path dataFile,
-		boolean externalSyncEnabled, int webPort) {
+public record AppConfig(String serverUrl, String apiToken, boolean externalSyncEnabled, int webPort) {
+
+	/**
+	 * Lädt die Konfiguration aus einer Properties-Datei und den Umgebungsvariablen.
+	 * Existiert die Datei nicht, werden nur Umgebungsvariablen und Standardwerte
+	 * verwendet.
+	 *
+	 * @param file Pfad zur Properties-Datei
+	 * @return die validierte Konfiguration
+	 * @throws IOException              wenn die Datei existiert, aber nicht gelesen werden kann
+	 * @throws IllegalArgumentException wenn die Server-URL oder der Web-Port ungültig ist
+	 */
 	public static AppConfig load(Path file) throws IOException {
 		Properties p = new Properties();
 		if (Files.exists(file))
@@ -20,20 +39,11 @@ public record AppConfig(String serverUrl, String apiToken, long pollSeconds, Pat
 			}
 		String url = value("JELLYFIN_SERVER_URL", p, "jellyfin.serverUrl", "http://localhost:8096").replaceAll("/+$",
 				"");
-		java.net.URI parsed = java.net.URI.create(url);
+		URI parsed = URI.create(url);
 		if (!("http".equalsIgnoreCase(parsed.getScheme()) || "https".equalsIgnoreCase(parsed.getScheme()))
 				|| parsed.getHost() == null)
 			throw new IllegalArgumentException("jellyfin.serverUrl muss eine absolute HTTP(S)-URL sein");
 		String token = value("JELLYFIN_API_TOKEN", p, "jellyfin.apiToken", "").trim();
-		long poll;
-		try {
-			poll = Long.parseLong(value("JELLYFIN_POLL_SECONDS", p, "poll.seconds", "30").trim());
-		} catch (NumberFormatException e) {
-			throw new IllegalArgumentException("poll.seconds muss eine ganze Zahl sein", e);
-		}
-		if (poll < 5)
-			throw new IllegalArgumentException("poll.seconds muss mindestens 5 betragen");
-		Path data = Path.of(value("PROGRESS_DATA_FILE", p, "storage.file", "data/progress.json"));
 		boolean sync = Boolean.parseBoolean(value("EXTERNAL_SYNC_ENABLED", p, "external.enabled", "false"));
 		int webPort;
 		try {
@@ -43,9 +53,13 @@ public record AppConfig(String serverUrl, String apiToken, long pollSeconds, Pat
 		}
 		if (webPort < 1 || webPort > 65535)
 			throw new IllegalArgumentException("web.port muss zwischen 1 und 65535 liegen");
-		return new AppConfig(url, token, poll, data, sync, webPort);
+		return new AppConfig(url, token, sync, webPort);
 	}
 
+	/**
+	 * Liefert den Wert einer Einstellung: zuerst Umgebungsvariable, dann
+	 * Properties-Datei, dann Standardwert.
+	 */
 	private static String value(String env, Properties p, String key, String fallback) {
 		String v = System.getenv(env);
 		return v != null && !v.isBlank() ? v : p.getProperty(key, fallback);
