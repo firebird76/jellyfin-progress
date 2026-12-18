@@ -1,65 +1,83 @@
-# Jellyfin Playback Progress Tracker
+# Jellyfin Progress – Gesehen-Tracker
 
-Kleines Java-25/Maven-Projekt, das Jellyfin-Sitzungen periodisch abfragt und den beobachteten Wiedergabefortschritt lokal in einer JSON-Datei ablegt. Es ist ein Ausgangspunkt für eigene Fortschritts-Reconciliation, kein Jellyfin-Plugin und keine fertige Synchronisierung zu einem Drittanbieter.
+Kleines Java-25/Maven-Projekt, das alle in Jellyfin als **gesehen** markierten Filme und Episoden einmal täglich abruft und **dauerhaft** in einer lokalen SQLite-Datenbank speichert. Die Einträge lassen sich über eine schlichte Weboberfläche ansehen und filtern. Es ist kein Jellyfin-Plugin und keine Synchronisierung zu einem Drittanbieter.
 
 ## Funktionen
 
-- Liest aktive Sitzungen über `GET /Sessions`.
-- Erfasst pro `UserId` und Medien-`Id` den letzten beobachteten `PositionTicks`-Wert, Pause-Status und Beobachtungszeit.
-- Legt Datensätze per Schlüsselpaar Benutzer/Medium in einer lokalen Datei ab. Erneute Beobachtungen aktualisieren den vorhandenen Datensatz.
-- Konfiguration über Properties-Datei mit Umgebungsvariablen als sichere Überschreibung.
-- `ProgressStore`, `JellyfinClient` und `ExternalProgressSync` sind austauschbare Erweiterungspunkte.
+- Holt per Jellyfin-API alle gesehenen Filme und Episoden aller Benutzer (Vollabgleich beim Start und danach alle 24 Stunden).
+- Speichert jeden Eintrag genau einmal pro Benutzer und Inhalt in `data/watched.db` (SQLite). Bestehende Einträge werden nie verändert oder gelöscht, auch wenn der Inhalt in Jellyfin später wieder als ungesehen markiert wird.
+- Weboberfläche unter `http://localhost:8080/watched` mit Filter nach Typ, Benutzer und Titel/Serie.
+- Konfiguration über Properties-Datei, Umgebungsvariablen haben Vorrang.
+- `WatchedStore`, `JellyfinClient` und `ExternalProgressSync` sind austauschbare Erweiterungspunkte.
 
 ## Voraussetzungen
 
-- JDK 25
-- Maven 3.8+
-- Netzwerkzugriff vom Laufzeitprozess zum Jellyfin-Server. Maven lädt beim ersten Build erforderliche Abhängigkeiten aus den konfigurierten Maven-Repositories.
+- JDK 25 und Maven 3.8+ (nur zum selbst Bauen)
+- oder Docker
+- Netzwerkzugriff zum Jellyfin-Server
 
-## Konfiguration und Start
+## Konfiguration
+
+| Property | Umgebungsvariable | Standard | Bedeutung |
+|---|---|---|---|
+| `jellyfin.serverUrl` | `JELLYFIN_SERVER_URL` | `http://localhost:8096` | Basis-URL ohne abschließenden Slash |
+| `jellyfin.apiToken` | `JELLYFIN_API_TOKEN` | leer | Jellyfin-API-Token; bevorzugt nur per Umgebungsvariable setzen |
+| `web.port` | `WEB_PORT` | `8080` | Port der Weboberfläche (1–65535) |
+| `external.enabled` | `EXTERNAL_SYNC_ENABLED` | `false` | Platzhalter, schaltet noch keine Übertragung ein |
+
+Der Token wird als `X-Emby-Token`-Header gesendet. Verwende einen Token mit minimalen Rechten und lege keine Zugangsdaten in die Versionsverwaltung. Konfigurations- und Laufzeitdaten sind per `.gitignore` ausgeschlossen.
+
+Die Datenbank liegt fest unter `data/watched.db` relativ zum Arbeitsverzeichnis.
+
+## Start aus dem Quellcode
 
 ```sh
 cp config/application.properties.example config/application.properties
 # config/application.properties anpassen
 export JELLYFIN_API_TOKEN='hier-lokal-einsetzen'
-mvn test
-mvn package
+mvn verify
 java -jar target/jellyfin-progress-tracker-0.1.0.jar
 ```
 
-Ohne Argument wird `config/application.properties` gelesen. Ein anderer Properties-Pfad kann als erstes Argument angegeben werden:
+Das JAR benötigt den Ordner `target/lib/` neben sich (dort liegen die Abhängigkeiten, das Manifest verweist darauf). Ein anderer Pfad zur Properties-Datei kann als erstes Argument übergeben werden.
+
+## Start mit Docker
 
 ```sh
-java -jar target/jellyfin-progress-tracker-0.1.0.jar /pfad/zu/application.properties
+docker build -t jellyfin-progress .
+docker run -d --name jellyfin-progress \
+  -e JELLYFIN_SERVER_URL=http://jellyfin:8096 \
+  -e JELLYFIN_API_TOKEN=hier-einsetzen \
+  -p 8080:8080 \
+  -v jellyfin-progress-data:/app/data \
+  jellyfin-progress
 ```
 
-### Einstellungen
+Das Volume `/app/data` enthält die Datenbank `watched.db`. Der Container läuft nicht als root.
 
-| Property | Umgebungsvariable | Standard | Bedeutung |
-|---|---|---|---|
-| `jellyfin.serverUrl` | `JELLYFIN_SERVER_URL` | `http://localhost:8096` | Basis-URL ohne abschließenden Slash |
-| `jellyfin.apiToken` | `JELLYFIN_API_TOKEN` | leer | Jellyfin-API-Token; bevorzugt nur per Environment setzen |
-| `poll.seconds` | `JELLYFIN_POLL_SECONDS` | `30` | Polling-Intervall, Minimum 5 Sekunden |
-| `storage.file` | `PROGRESS_DATA_FILE` | `data/progress.json` | Lokaler JSON-Dateipfad |
-| `external.enabled` | `EXTERNAL_SYNC_ENABLED` | `false` | Platzhalterflag; schaltet noch keine Übertragung ein |
+Veröffentlichte Images gibt es in der GitHub Container Registry: `ghcr.io/firebird76/jellyfin-progress`.
 
-Der Token wird als `X-Emby-Token`-Header übermittelt. Verwenden Sie nur einen Token mit den minimal erforderlichen Rechten. Keine Zugangsdaten gehören in Versionsverwaltung; Konfigurations- und Laufzeitdaten sind durch `.gitignore` ausgeschlossen.
+## Releases
 
-## Fortschrittsdaten und Reconciliation
+Ein Git-Tag der Form `vX.Y.Z` löst zwei Workflows aus:
 
-Die Datei speichert einen letzten Snapshot, keinen Verlauf. `PositionTicks` ist in Jellyfin-Ticks (10.000.000 pro Sekunde) und wird unverändert abgelegt. Pro Poll wird der letzte beobachtete Wert für dieselbe Benutzer-/Medienkombination ersetzt. Dadurch werden auch Zurückspulen und Positionskorrekturen abgebildet. Es wird keine Regel angewendet, welcher Wert aus mehreren Geräten „gewinnen“ soll; bei parallelen aktiven Sitzungen kann die Iterationsreihenfolge des Server-Endpunkts entscheidend sein.
+- **Release:** Baut und testet das Projekt und veröffentlicht ein GitHub-Release mit einem ZIP (`jellyfin-progress-<version>.zip`, enthält JAR und `lib/`). Der Tag muss zur Version in der `pom.xml` passen.
+- **Docker:** Veröffentlicht das Image mit den Tags `X.Y.Z`, `X.Y` und – nur für stabile Versionen – `latest`.
 
-Die JSON-Datei wird über eine temporäre Datei und Umbenennung geschrieben. Die Implementierung ist für einen einzelnen Prozess gedacht, nicht für parallele Instanzen. Für umfangreichere Nutzung empfiehlt sich eine SQLite-Implementierung von `ProgressStore`, ergänzt um Transaktionen und ein Änderungsprotokoll.
+Die CI (`ci.yml`) baut und testet bei jedem Push und Pull Request auf `main`.
 
-## Grenzen und bekannte Lücken
+## Sicherheit
 
-- **Polling sieht nur aktive Sitzungen, die `/Sessions` gerade liefert.** Zwischen zwei Abrufen beendete oder sehr kurze Wiedergaben sowie deren finale Position können fehlen. Abstürze und Netzwerkausfälle können letzte Fortschrittsänderungen verlieren.
-- **Kein Webhook/Event-Listener:** Es werden keine Jellyfin-Webhooks registriert oder verarbeitet. Polling ist kein Ersatz für vollständige Wiedergabeereignisse.
-- **Keine belastbare Geräte-/Session-Konfliktauflösung:** Es werden weder Geräte-Session-IDs gespeichert noch konkurrierende Playback-Positionen zusammengeführt.
-- **Keine Rückschreibung nach Jellyfin:** Das Programm beobachtet und speichert; es schreibt keine Fortschrittswerte über Jellyfins Playback-Endpunkte zurück.
-- **Externe Synchronisierung fehlt:** `ExternalProgressSync` ist nur ein Interface. `external.enabled=true` dient als Konfigurationshinweis und löst keine externe API-Verbindung aus. Anbieter, Authentisierung, Mapping, Konfliktregel und Retry-Verhalten müssen vor Implementierung festgelegt werden. Es gibt keine externen API-Aufrufe in diesem Projekt.
-- Der HTTP-Client meldet nicht erfolgreiche HTTP-Statuscodes und das Polling versucht es beim folgenden Intervall erneut; es gibt noch kein exponentielles Backoff, Metriken oder strukturiertes Logging.
+Die Weboberfläche hat **keine Authentifizierung** und lauscht auf allen Netzwerkschnittstellen. Sie zeigt, welcher Benutzer was gesehen hat. Betreibe sie nur in vertrauenswürdigen Netzen oder hinter einem Reverse-Proxy mit Zugriffsschutz.
+
+## Grenzen
+
+- Es wird nur der Zustand „gesehen" gespeichert, kein Wiedergabefortschritt und kein Verlauf.
+- Der Abgleich läuft einmal täglich; neu gesehene Inhalte erscheinen also mit bis zu 24 Stunden Verzögerung.
+- Es gibt keine Rückschreibung nach Jellyfin und keine externe Synchronisierung. `ExternalProgressSync` ist nur ein Interface, `external.enabled` löst keine Übertragung aus.
+- Kein Backoff bei Fehlern, keine Metriken, nur einfache Konsolenausgaben. Schlägt ein Abgleich fehl, wird beim nächsten Intervall erneut versucht.
+- Die Implementierung ist für einen einzelnen Prozess gedacht, nicht für parallele Instanzen auf derselben Datenbank.
 
 ## Tests
 
-`mvn test` führt Tests für lokales Persistieren, Update und Benutzertrennung aus. Die Tests verwenden keinen Jellyfin-Server und keine externen APIs.
+`mvn test` führt Tests für das Modell `WatchedRecord` und den SQLite-Speicher aus. Es werden weder ein Jellyfin-Server noch externe APIs benötigt.
