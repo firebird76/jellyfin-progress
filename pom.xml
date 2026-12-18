@@ -7,7 +7,7 @@
 	<artifactId>jellyfin-progress-tracker</artifactId>
 	<version>0.1.0</version>
 	<properties>
-		<maven.compiler.release>17</maven.compiler.release>
+		<maven.compiler.release>25</maven.compiler.release>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<jackson.version>2.18.11</jackson.version>
 		<junit.version>5.10.3</junit.version>
@@ -43,7 +43,7 @@
 				<artifactId>maven-compiler-plugin</artifactId>
 				<version>3.13.0</version>
 				<configuration>
-					<release>17</release>
+					<release>25</release>
 				</configuration>
 			</plugin>
 			<plugin>
@@ -54,6 +54,26 @@
 					<useModulePath>false</useModulePath>
 				</configuration>
 			</plugin>
+			<!-- Kopiert alle Laufzeit-Abhängigkeiten nach target/lib, damit das JAR sie per Classpath findet -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<version>3.8.1</version>
+				<executions>
+					<execution>
+						<id>copy-dependencies</id>
+						<phase>package</phase>
+						<goals>
+							<goal>copy-dependencies</goal>
+						</goals>
+						<configuration>
+							<outputDirectory>${project.build.directory}/lib</outputDirectory>
+							<includeScope>runtime</includeScope>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<!-- Manifest: korrekte Main-Klasse (Paket jellyfinprogress) und Classpath auf lib/ -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-jar-plugin</artifactId>
@@ -61,7 +81,9 @@
 				<configuration>
 					<archive>
 						<manifest>
-							<mainClass>de.mammouth.jellyfinprogress.Main</mainClass>
+							<mainClass>jellyfinprogress.Main</mainClass>
+							<addClasspath>true</addClasspath>
+							<classpathPrefix>lib/</classpathPrefix>
 						</manifest>
 					</archive>
 				</configuration>
