@@ -5,6 +5,7 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -95,6 +96,11 @@ public final class WatchedWebServer {
 		return n == null ? "–" : n.toString();
 	}
 
+	/** Formatiert einen optionalen Zeitpunkt; {@code null} wird als Gedankenstrich angezeigt. */
+	private static String fmt(Instant t) {
+		return t == null ? "–" : t.toString();
+	}
+
 	/** Prüft null-sicher, ob {@code text} den (bereits kleingeschriebenen) Suchbegriff enthält. */
 	private static boolean containsIgnoreCase(String text, String lowerNeedle) {
 		return text != null && text.toLowerCase().contains(lowerNeedle);
@@ -122,10 +128,11 @@ public final class WatchedWebServer {
 					.append(r.seriesName() == null ? "–" : esc(r.seriesName())).append("</td><td>")
 					.append(num(r.seasonNumber())).append("</td><td>")
 					.append(num(r.episodeNumber())).append("</td><td>")
-					.append(r.firstSeenAt()).append("</td></tr>");
+					.append(r.firstSeenAt()).append("</td><td>")
+					.append(fmt(r.addedToJellyfinAt())).append("</td></tr>");
 		}
 		if (filtered.isEmpty())
-			rows.append("<tr><td colspan='7'><em>Keine Einträge gefunden.</em></td></tr>");
+			rows.append("<tr><td colspan='8'><em>Keine Einträge gefunden.</em></td></tr>");
 
 		return """
 				<!DOCTYPE html>
@@ -150,7 +157,7 @@ public final class WatchedWebServer {
 					<input name="q" placeholder="Titel / Serie suchen" value="%s">
 					<button type="submit">Filtern</button>
 				</form>
-				<table><thead><tr><th>Benutzer</th><th>Typ</th><th>Titel</th><th>Serie</th><th>Staffel</th><th>Folge</th><th>Zuerst gesehen</th></tr></thead>
+				<table><thead><tr><th>Benutzer</th><th>Typ</th><th>Titel</th><th>Serie</th><th>Staffel</th><th>Folge</th><th>Zuerst gesehen</th><th>Zu Jellyfin hinzugefügt</th></tr></thead>
 				<tbody>%s</tbody></table>
 				</body></html>
 				""".formatted(all.size(),
