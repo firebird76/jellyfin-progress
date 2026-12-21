@@ -20,6 +20,9 @@ import jellyfinprogress.model.WatchedRecord;
  * Tests für {@link SqliteWatchedStore}. Zusammengeführt aus den bisherigen
  * Testklassen; deckt Speichern, Lesen, Idempotenz, Persistenz über Neustarts,
  * Schema-Migration sowie das optionale Feld {@code addedToJellyfinAt} ab.
+ *
+ * <p>Parameterreihenfolge von {@link WatchedRecord}: ..., seasonNumber,
+ * episodeNumber, <b>firstSeenAt</b>, <b>addedToJellyfinAt</b>.
  */
 class SqliteWatchedStoreTest {
 
@@ -46,14 +49,14 @@ class SqliteWatchedStoreTest {
 	 * @return neuer Datensatz ohne Serieninfos und ohne addedToJellyfinAt
 	 */
 	private WatchedRecord film(String userId, String itemId, Instant seenAt) {
-		return new WatchedRecord(userId, "User-" + userId, itemId, "Item-" + itemId, "Movie", null, null, null, null,
-				seenAt);
+		return new WatchedRecord(userId, "User-" + userId, itemId, "Item-" + itemId, "Movie", null, null, null,
+				seenAt, null);
 	}
 
 	/** Ein gespeicherter Eintrag wird mit Name und Typ zurückgegeben. */
 	@Test
 	void ersterEintragWirdGespeichert() throws Exception {
-		store.markWatched(new WatchedRecord("u1", "Anna", "m1", "Film A", "Movie", null, null, null, null, T1));
+		store.markWatched(new WatchedRecord("u1", "Anna", "m1", "Film A", "Movie", null, null, null, T1, null));
 		var all = store.all();
 		assertEquals(1, all.size());
 		assertEquals("Film A", all.get(0).itemName());
@@ -63,7 +66,7 @@ class SqliteWatchedStoreTest {
 	/** Der Serienname wird bei Episoden gespeichert. */
 	@Test
 	void seriennameWirdBeiEpisodenGespeichert() throws Exception {
-		store.markWatched(new WatchedRecord("u1", "Anna", "e1", "Folge 1", "Episode", "Meine Serie", 1, 1, null, T1));
+		store.markWatched(new WatchedRecord("u1", "Anna", "e1", "Folge 1", "Episode", "Meine Serie", 1, 1, T1, null));
 		var all = store.all();
 		assertEquals(1, all.size());
 		assertEquals("Episode", all.get(0).itemType());
@@ -73,7 +76,7 @@ class SqliteWatchedStoreTest {
 	/** Staffel- und Folgennummer werden gespeichert. */
 	@Test
 	void staffelUndFolgeWerdenGespeichert() throws Exception {
-		store.markWatched(new WatchedRecord("u1", "Anna", "e1", "Folge 5", "Episode", "Meine Serie", 2, 5, null, T1));
+		store.markWatched(new WatchedRecord("u1", "Anna", "e1", "Folge 5", "Episode", "Meine Serie", 2, 5, T1, null));
 		var all = store.all();
 		assertEquals(1, all.size());
 		assertEquals(2, all.get(0).seasonNumber());
@@ -151,10 +154,11 @@ class SqliteWatchedStoreTest {
 	/** addedToJellyfinAt wird gespeichert und wieder korrekt gelesen. */
 	@Test
 	void addedToJellyfinAtWirdGespeichertUndGelesen() throws Exception {
-		store.markWatched(new WatchedRecord("u1", "Anna", "m1", "Film A", "Movie", null, null, null, ADDED, T1));
+		store.markWatched(new WatchedRecord("u1", "Anna", "m1", "Film A", "Movie", null, null, null, T1, ADDED));
 		List<WatchedRecord> all = store.all();
 		assertEquals(1, all.size());
 		assertEquals(ADDED, all.get(0).addedToJellyfinAt());
+		assertEquals(T1, all.get(0).firstSeenAt());
 	}
 
 	/** Ein null-Wert für addedToJellyfinAt bleibt null. */
