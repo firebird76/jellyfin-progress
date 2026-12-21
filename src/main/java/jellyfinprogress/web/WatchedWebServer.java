@@ -3,7 +3,9 @@ package jellyfinprogress.web;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -17,14 +19,25 @@ import jellyfinprogress.store.WatchedStore;
 /**
  * Sehr schlichte Weboberfläche, um die dauerhaft gespeicherten „gesehen"-Einträge
  * anzusehen. Läuft ohne zusätzliches Framework auf dem JDK-eigenen HttpServer.
- *
- * Aufruf: http://localhost:&lt;port&gt;/watched
- * Filter: ?type=Movie|Episode&amp;user=&lt;name&gt;&amp;q=&lt;text&gt;
+ * <p>
+ * Aufruf: {@code http://localhost:<port>/watched}<br>
+ * Filter: {@code ?type=Movie|Episode&user=<name>&q=<text>}
+ * <p>
+ * <b>Hinweis:</b> Die Oberfläche hat keine Authentifizierung und lauscht auf allen
+ * Netzwerkschnittstellen. Sie sollte nur in vertrauenswürdigen Netzen oder hinter
+ * einem Reverse-Proxy mit Zugriffsschutz erreichbar sein.
  */
 public final class WatchedWebServer {
 
 	private final HttpServer server;
 
+	/**
+	 * Erzeugt den Webserver (startet ihn aber noch nicht).
+	 *
+	 * @param port  TCP-Port; 0 wählt einen freien Port
+	 * @param store Speicher, aus dem die Einträge gelesen werden
+	 * @throws IOException wenn der Port nicht geöffnet werden kann
+	 */
 	public WatchedWebServer(int port, WatchedStore store) throws IOException {
 		server = HttpServer.create(new InetSocketAddress(port), 0);
 		server.createContext("/", exchange -> {
@@ -45,40 +58,60 @@ public final class WatchedWebServer {
 		});
 	}
 
+	/** Startet den Webserver. */
 	public void start() {
 		server.start();
 	}
 
+	/** Stoppt den Webserver sofort. */
 	public void stop() {
 		server.stop(0);
 	}
 
+	/**
+	 * Liefert den tatsächlich verwendeten Port (relevant, wenn Port 0 angefordert wurde).
+	 *
+	 * @return der lokale TCP-Port
+	 */
 	public int port() {
 		return server.getAddress().getPort();
 	}
 
+	/**
+	 * Zerlegt einen rohen Query-String in Schlüssel/Wert-Paare. Kommt ein
+	 * Parameter mehrfach vor, gilt der erste Wert.
+	 */
 	private static Map<String, String> queryParams(String rawQuery) {
 		if (rawQuery == null || rawQuery.isBlank())
 			return Map.of();
-		return java.util.Arrays.stream(rawQuery.split("&")).map(s -> s.split("=", 2))
+		return Arrays.stream(rawQuery.split("&")).map(s -> s.split("=", 2))
 				.filter(p -> p.length == 2 && !p[0].isBlank())
-				.collect(Collectors.toMap(p -> p[0], p -> java.net.URLDecoder.decode(p[1], StandardCharsets.UTF_8)));
+				.collect(Collectors.toMap(p -> p[0], p -> URLDecoder.decode(p[1], StandardCharsets.UTF_8),
+						(first, second) -> first));
 	}
 
+	/** Formatiert eine optionale Zahl; {@code null} wird als Gedankenstrich angezeigt. */
 	private static String num(Integer n) {
 		return n == null ? "–" : n.toString();
 	}
 
+	/** Prüft null-sicher, ob {@code text} den (bereits kleingeschriebenen) Suchbegriff enthält. */
+	private static boolean containsIgnoreCase(String text, String lowerNeedle) {
+		return text != null && text.toLowerCase().contains(lowerNeedle);
+	}
+
+	/** Baut die komplette HTML-Seite inklusive Filterformular und Tabelle. */
 	private static String renderPage(List<WatchedRecord> all, Map<String, String> params) {
 		String type = params.getOrDefault("type", "");
 		String user = params.getOrDefault("user", "");
 		String q = params.getOrDefault("q", "").toLowerCase();
+		String userLower = user.toLowerCase();
 
 		var filtered = all.stream()
-				.filter(r -> type.isBlank() || r.itemType().equalsIgnoreCase(type))
-				.filter(r -> user.isBlank() || r.userName().toLowerCase().contains(user.toLowerCase()))
-				.filter(r -> q.isBlank() || r.itemName().toLowerCase().contains(q)
-						|| (r.seriesName() != null && r.seriesName().toLowerCase().contains(q)))
+				.filter(r -> type.isBlank() || type.equalsIgnoreCase(r.itemType()))
+				.filter(r -> user.isBlank() || containsIgnoreCase(r.userName(), userLower))
+				.filter(r -> q.isBlank() || containsIgnoreCase(r.itemName(), q)
+						|| containsIgnoreCase(r.seriesName(), q))
 				.sorted(Comparator.comparing(WatchedRecord::firstSeenAt).reversed())
 				.toList();
 
@@ -126,7 +159,10 @@ public final class WatchedWebServer {
 					esc(user), esc(params.getOrDefault("q", "")), rows);
 	}
 
+	/** Maskiert HTML-Sonderzeichen; {@code null} wird zu einem leeren String. */
 	private static String esc(String s) {
+		if (s == null)
+			return "";
 		return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
 	}
 }

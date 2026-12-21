@@ -2,7 +2,7 @@
 # API-Token besser NICHT in diese Datei schreiben; bevorzugt Umgebungsvariable JELLYFIN_API_TOKEN.
 jellyfin.serverUrl=http://localhost:8096
 # jellyfin.apiToken=
-poll.seconds=30
-storage.file=data/progress.json
+# Port der Weboberfläche (http://localhost:8080/watched)
+web.port=8080
 # Platzhalter: bei true wird darauf hingewiesen, dass ein externer Adapter noch fehlt.
 external.enabled=false
