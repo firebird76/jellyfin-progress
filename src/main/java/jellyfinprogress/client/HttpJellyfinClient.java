@@ -10,6 +10,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -88,7 +89,7 @@ public final class HttpJellyfinClient implements JellyfinClient {
 			int startIndex = 0;
 			while (true) {
 				JsonNode page = getJson(baseUrl + "/Users/" + userId
-						+ "/Items?IsPlayed=true&Recursive=true&Fields=ItemCounts,MediaType"
+						+ "/Items?IsPlayed=true&Recursive=true&Fields=ItemCounts,MediaType,DateCreated"
 						+ "&StartIndex=" + startIndex + "&Limit=" + PAGE_SIZE);
 				JsonNode itemArray = page.path("Items");
 				if (!itemArray.isArray() || itemArray.isEmpty())
@@ -101,7 +102,8 @@ public final class HttpJellyfinClient implements JellyfinClient {
 							item.path("Name").asText(""), item.path("Type").asText(""),
 							item.path("SeriesName").asText(null),
 							nullableInt(item.path("ParentIndexNumber")),
-							nullableInt(item.path("IndexNumber")), now));
+							nullableInt(item.path("IndexNumber")), now,
+							parseInstant(item.path("DateCreated"))));
 				}
 				startIndex += itemArray.size();
 				int total = page.path("TotalRecordCount").asInt(0);
@@ -120,5 +122,21 @@ public final class HttpJellyfinClient implements JellyfinClient {
 	 */
 	private static Integer nullableInt(JsonNode node) {
 		return node.isMissingNode() || node.isNull() || !node.canConvertToInt() ? null : node.asInt();
+	}
+
+	/**
+	 * Wandelt den Jellyfin-Wert {@code DateCreated} in einen {@link Instant} um.
+	 *
+	 * @param node JSON-Knoten mit ISO-8601-Zeitstempel, darf fehlen oder null sein
+	 * @return Zeitpunkt oder {@code null}, wenn der Wert fehlt oder ungültig ist
+	 */
+	private static Instant parseInstant(JsonNode node) {
+		if (node.isMissingNode() || node.isNull() || node.asText("").isBlank())
+			return null;
+		try {
+			return Instant.parse(node.asText());
+		} catch (DateTimeException e) {
+			return null;
+		}
 	}
 }
