@@ -7,9 +7,11 @@ import jellyfinprogress.model.WatchedRecord;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
@@ -18,8 +20,9 @@ import java.util.List;
 
 /**
  * Liest über die Jellyfin-REST-API die als gesehen markierten Filme und Episoden
- * aller Benutzer. Pro Benutzer werden alle Seiten von {@code /Users/{id}/Items}
- * abgefragt, bis {@code TotalRecordCount} erreicht ist.
+ * aller Benutzer. Pro Benutzer werden alle Seiten von {@code /Items?userId={id}}
+ * abgefragt, bis {@code TotalRecordCount} erreicht ist. Der frühere Pfad
+ * {@code /Users/{id}/Items} ist in Jellyfin veraltet und wird nicht mehr verwendet.
  */
 public final class HttpJellyfinClient implements JellyfinClient {
 
@@ -69,6 +72,7 @@ public final class HttpJellyfinClient implements JellyfinClient {
 
 	/**
 	 * Liefert alle als gesehen markierten Einträge aller Benutzer, seitenweise abgefragt.
+	 * Verwendet den aktuellen Endpunkt {@code GET /Items} mit dem Parameter {@code userId}.
 	 *
 	 * @return unveränderliche Liste der Einträge
 	 * @throws IOException          bei Netzwerk- oder HTTP-Fehlern
@@ -88,8 +92,10 @@ public final class HttpJellyfinClient implements JellyfinClient {
 				continue;
 			int startIndex = 0;
 			while (true) {
-				JsonNode page = getJson(baseUrl + "/Users/" + userId
-						+ "/Items?IsPlayed=true&Recursive=true&Fields=ItemCounts,MediaType,DateCreated"
+				// Neuer Endpunkt: die userId wird als Query-Parameter übergeben (URL-kodiert)
+				JsonNode page = getJson(baseUrl + "/Items?userId="
+						+ URLEncoder.encode(userId, StandardCharsets.UTF_8)
+						+ "&IsPlayed=true&Recursive=true&Fields=ItemCounts,MediaType,DateCreated"
 						+ "&StartIndex=" + startIndex + "&Limit=" + PAGE_SIZE);
 				JsonNode itemArray = page.path("Items");
 				if (!itemArray.isArray() || itemArray.isEmpty())
